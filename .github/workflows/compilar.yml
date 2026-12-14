@@ -1,0 +1,41 @@
+
+name: Compilar plugin desde ZIP
+
+on:
+  push:
+    paths:
+      - '**.zip'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Extraer ZIP y encontrar proyecto
+        id: extract
+        run: |
+          mkdir -p source
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' -print -quit)
+          test -n "$ZIP" || exit 1
+          unzip -q "$ZIP" -d source
+          POM=$(find source -name pom.xml -print -quit)
+          test -n "$POM" || exit 1
+          echo "pom=$(realpath "$POM")" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar
+        run: mvn -B -f "${{ steps.extract.outputs.pom }}" clean package
+
+      - name: Subir JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Apocalipsis-jar
+          path: source/**/target/*.jar
+          if-no-files-found: error
